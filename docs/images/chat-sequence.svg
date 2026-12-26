@@ -4,7 +4,7 @@
   <defs>
     <marker id="seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8f98"/></marker>
   </defs>
-  <text x="24" y="34" font-size="15" font-weight="600" fill="#1f2328">One chat turn: tokens stream back while Azure is still generating</text>
+  <text x="24" y="34" font-size="15" font-weight="600" fill="#1f2328">One chat turn: tokens stream back while the model is still generating</text>
   <g stroke="#d0d4da" stroke-width="1" stroke-dasharray="4 4">
     <line x1="80" y1="92" x2="80" y2="408"/><line x1="235" y1="92" x2="235" y2="408"/><line x1="390" y1="92" x2="390" y2="408"/><line x1="545" y1="92" x2="545" y2="408"/><line x1="680" y1="92" x2="680" y2="408"/>
   </g>
@@ -16,7 +16,7 @@
     <rect x="625" y="56" width="110" height="36" rx="8" fill="#ffffff" stroke="#8a8f98"/>
   </g>
   <g text-anchor="middle" font-weight="600" fill="#1f2328">
-    <text x="80" y="79">Browser</text><text x="235" y="79">nginx (ui)</text><text x="390" y="79">API</text><text x="545" y="79">Postgres</text><text x="680" y="79">Azure Foundry</text>
+    <text x="80" y="79">Browser</text><text x="235" y="79">nginx (ui)</text><text x="390" y="79">API</text><text x="545" y="79">Postgres</text><text x="680" y="79">Model provider</text>
   </g>
   <g fill="none" stroke="#8a8f98" stroke-width="1.25">
     <path d="M80 124H235" marker-end="url(#seq-arrow)"/>

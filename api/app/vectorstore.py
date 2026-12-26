@@ -12,7 +12,7 @@ def get_vectorstore() -> PGVector:
     # Sync mode creates the pgvector extension, tables and collection on construction.
     return PGVector(
         embeddings=get_embeddings(),
-        collection_name=settings.vector_collection,
+        collection_name=settings.collection_name,
         connection=settings.sqlalchemy_url,
         use_jsonb=True,
     )

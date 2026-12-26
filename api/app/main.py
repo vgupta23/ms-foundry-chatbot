@@ -28,11 +28,11 @@ CREATE TABLE IF NOT EXISTS conversations (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        provider = settings.validate_provider()
+        provider = settings.validate_mode()
     except RuntimeError as e:
         logger.error("Startup aborted: %s", e)
         raise
-    logger.info("Using LLM provider: %s", provider)
+    logger.info("Running in %s mode", provider)
 
     # autocommit/prepare_threshold/dict_row are required by the LangGraph Postgres checkpointer.
     pool = AsyncConnectionPool(
@@ -49,11 +49,7 @@ async def lifespan(app: FastAPI):
         async with pool.connection() as conn:
             await conn.execute(CONVERSATIONS_DDL)
 
-        vectorstore = None
-        if settings.rag_enabled:
-            vectorstore = await run_in_threadpool(get_vectorstore)
-        else:
-            logger.warning("No embedding deployment configured: document upload and RAG are disabled.")
+        vectorstore = await run_in_threadpool(get_vectorstore)
 
         app.state.pool = pool
         app.state.checkpointer = checkpointer

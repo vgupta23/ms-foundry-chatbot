@@ -8,7 +8,7 @@ This repo is a three-container chatbot stack:
 - API: FastAPI + LangGraph + LangChain, running on Python 3.12 and exposing `/api/*`
 - Database: Postgres 16 with pgvector for chat history and document embeddings
 
-The app is designed to run with `docker compose up --build -d` from a fresh clone after copying `.env.example` to `.env`, setting a unique database password, and filling in provider credentials. The app's published ports bind to loopback for local development. The browser should only reach the API through the relative `/api` path; nginx handles the upstream proxy.
+The app is designed to run with `docker compose up --build -d` from a fresh clone after copying `.env.example` to `.env`, setting a unique database password, and setting `APP_MODE` (`local`, `gemini` or `azure`) and filling in that mode's credentials. The app's published ports bind to loopback for local development. The browser should only reach the API through the relative `/api` path; nginx handles the upstream proxy.
 
 ## Build, test, and validation commands
 
@@ -16,7 +16,8 @@ The app is designed to run with `docker compose up --build -d` from a fresh clon
 
 ```bash
 cp .env.example .env
-# set a unique POSTGRES_PASSWORD and fill in OPENAI_API_KEY or AZURE_OPENAI_* values
+# set a unique POSTGRES_PASSWORD, set APP_MODE=local|gemini|azure and fill in that mode's values
+# (local: OPENAI_API_KEY + Ollama; gemini: GEMINI_*; azure: AZURE_OPENAI_*). Never commit .env.
 
 docker compose config -q
 docker compose up --build -d
@@ -32,7 +33,7 @@ curl -s localhost:3000/api/healthz
 curl -s localhost:5050/misc/ping
 ```
 
-The API health response includes the provider name and whether RAG is enabled.
+The API health response includes the active `APP_MODE` (as `provider`) and whether RAG is enabled.
 
 ### Single-test execution
 
@@ -93,16 +94,16 @@ Key points:
 
 The API startup path in `api/app/main.py` does the important initialization work:
 
-- validates provider configuration (`settings.validate_provider()`)
+- validates the selected mode's configuration (`settings.validate_mode()`)
 - opens the Postgres connection pool and creates the LangGraph checkpoint tables
 - creates the `conversations` table if needed
-- initializes the vector store only when embeddings are configured (`settings.rag_enabled`)
+- initializes the vector store (every mode requires an embedding model, so RAG is always on)
 - builds the shared LangGraph app once and stores it on `app.state`
 
 The important modules are:
 
-- `app/config.py`: reads `.env` through `pydantic-settings`, resolves `LLM_PROVIDER`, and normalizes Azure endpoints
-- `app/llm.py`: centralizes Azure/OpenAI chat and embedding model creation
+- `app/config.py`: reads `.env` through `pydantic-settings`, reads the required `APP_MODE`, validates that mode's variables, picks the per-mode vector collection, and normalizes Azure endpoints
+- `app/llm.py`: centralizes chat and embedding model creation for `local`, `gemini` and `azure`
 - `app/graph.py`: creates the ReAct agent with retrieval tool and system prompt
 - `app/vectorstore.py`: constructs the pgvector document store
 - `app/ingest.py` + `app/chunking.py`: PDF/TXT/MD ingestion and smart chunking
@@ -118,16 +119,17 @@ The app stores all persistent state in Postgres:
 
 Document ingestion is structured around PDF/TXT/MD upload and chunking that respects headings and paragraph boundaries. The retrieval tool searches the vector store and returns source-aware chunk text to the model.
 
-### Provider selection
+### Mode selection
 
-The API is intentionally configured through environment variables only; no keys are stored in code. The provider logic is:
+The API is intentionally configured through environment variables only; no keys are stored in code. One required global switch, `APP_MODE`, picks everything:
 
-1. `LLM_PROVIDER=openai|azure` wins when set
-2. If unset, use Azure when `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY` are present
-3. Otherwise use OpenAI when `OPENAI_API_KEY` is present
-4. Otherwise fail at startup with a clear error naming the missing variables
+- `local`: OpenAI API chat (`OPENAI_API_KEY`) + local Ollama embeddings (`OLLAMA_*`)
+- `gemini`: Gemini chat (native `langchain-google-genai`, because Gemini's `thought_signature` must be echoed after tool calls and `langchain-openai` drops it) + Gemini embeddings via Google's OpenAI-compatible endpoint (`GEMINI_*`)
+- `azure`: Azure AI Foundry chat + embeddings (`AZURE_OPENAI_*`, embedding deployment required)
 
-This logic is intentionally centralized in `app/config.py` and should remain there when adjusting provider behavior.
+There is no auto-detection: an unset `APP_MODE`, or a selected mode missing variables, fails at startup with a message naming the missing variables (never values). Each mode has its own vector collection (`documents`, `documents_local`, `documents_gemini`) because embedding dimensions differ. This logic lives in `app/config.py` and `app/llm.py`; keep it there when adjusting provider behavior.
+
+Dependencies for all modes are pinned in one file, `api/requirements.txt` (root `requirements.txt` includes it). `langchain-google-genai` 4.6.1 needs `langchain-core>=1.9.4`, so core is pinned at 1.9.6. Check that all three modes still resolve and start when bumping any langchain pin.
 
 ## Key repository conventions
 
@@ -138,6 +140,7 @@ This logic is intentionally centralized in `app/config.py` and should remain the
 - Preserve the single-source-of-truth configuration pattern: env vars in `.env.example` and `app/config.py`, not scattered config code.
 - Keep model/provider behavior and DB creation logic in the app startup path rather than per-route logic; `main.py` initializes shared state once.
 - Pin dependency versions (`requirements.txt` and exact npm versions in `package.json` / lockfile) instead of using floating ranges.
+- Before changing auth, networking, uploads or agent tools, read `docs/security-and-assumptions.md` (design assumptions and open findings). Keep the agent's tools read-only, and keep `img` disallowed in the markdown renderer.
 - The app is intentionally localhost-focused: no auth, no multi-tenancy, and no k8s manifests in scope right now.
 - Use the existing chunking test as the canonical validation target for document-splitting behavior; changes there are likely to affect retrieval quality and should be tested with a targeted pytest run.
 

@@ -41,6 +41,8 @@ services:
       com.ms-foundry-chatbot.service: api
     restart: unless-stopped
     env_file: .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # reach Ollama running on the host
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-chatbot}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-chatbot}
     depends_on:

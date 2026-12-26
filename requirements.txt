@@ -1,0 +1,4 @@
+# Install everything needed to run the API outside Docker, for all APP_MODEs:
+#   python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+# Docker builds use api/requirements.txt directly.
+-r api/requirements.txt

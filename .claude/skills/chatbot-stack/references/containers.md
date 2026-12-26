@@ -235,25 +235,30 @@ Notes:
 ## `.env.example` (commit this; real values go in `.env`)
 
 ```dotenv
-# ---- Model provider ----
-# openai | azure. Leave empty to auto-detect (azure if its endpoint+key are set, else openai).
-LLM_PROVIDER=
+# ---- Mode (required): local | gemini | azure ----
+APP_MODE=local
 
-# OpenAI
-OPENAI_API_KEY=
+# local: OpenAI chat + Ollama embeddings
+OPENAI_API_KEY=your-openai-api-key
 OPENAI_CHAT_MODEL=gpt-4o-mini
-OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+OLLAMA_BASE_URL=http://host.docker.internal:11434/v1
+OLLAMA_EMBEDDING_MODEL=embeddinggemma-2:latest
 
-# Azure AI Foundry (Azure OpenAI-compatible deployment)
-AZURE_OPENAI_ENDPOINT=https://<your-resource>.openai.azure.com/
-AZURE_OPENAI_API_KEY=
+# gemini: chat + embeddings
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_CHAT_MODEL=your-gemini-chat-model
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+
+# azure: chat + embeddings (Azure AI Foundry)
+AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
+AZURE_OPENAI_API_KEY=your-azure-openai-api-key
 AZURE_OPENAI_API_VERSION=2024-10-21
-AZURE_OPENAI_CHAT_DEPLOYMENT=
-# Deployment NAME (not a URL), e.g. text-embedding-3-small. Empty = document upload/RAG disabled.
-AZURE_OPENAI_EMBEDDING_DEPLOYMENT=
-# Optional: only if the embedding deployment is on a different resource (defaults to the values above).
-AZURE_OPENAI_EMBEDDING_ENDPOINT=
-AZURE_OPENAI_EMBEDDING_API_KEY=
+AZURE_OPENAI_CHAT_DEPLOYMENT=your-chat-deployment-name
+# Deployment NAME (not a URL). Required in azure mode.
+AZURE_OPENAI_EMBEDDING_DEPLOYMENT=text-embedding-3-small
+# Optional: only if embeddings are on a different resource.
+# AZURE_OPENAI_EMBEDDING_ENDPOINT=
+# AZURE_OPENAI_EMBEDDING_API_KEY=
 
 # ---- Database ----
 POSTGRES_USER=chatbot
@@ -291,7 +296,7 @@ Changes to `.env` require recreating the container, which `docker compose up -d`
 ## Troubleshooting
 
 - **The UI shows the whole response at once instead of streaming:** check that `proxy_buffering off` is set and that the API sends `X-Accel-Buffering: no`.
-- **`api` is unhealthy with "No model provider configured":** `.env` is missing or its keys are empty. Run `docker compose config` to see the resolved values, and redact them before showing them to anyone.
+- **`api` is unhealthy with "APP_MODE is not set" / "APP_MODE=<mode> is missing required settings":** `.env` is missing or its keys are empty. Run `docker compose config` to see the resolved values, and redact them before showing them to anyone.
 - **`relation "langchain_pg_embedding" ... dimension` errors after changing the embedding model:** re-ingest the documents into a new `VECTOR_COLLECTION`, or run `docker compose down -v` in dev.
 - **413 on upload:** raise both `client_max_body_size` and `MAX_UPLOAD_MB`.
 - **Port already in use on Windows:** change the host side of the port mapping.

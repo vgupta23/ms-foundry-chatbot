@@ -47,7 +47,7 @@ async def list_documents(request: Request, pool: AsyncConnectionPool = Depends(g
             GROUP BY 1, 2
             ORDER BY 2
             """,
-            (settings.vector_collection,),
+            (settings.collection_name,),
         )
         return await cur.fetchall()
 
@@ -65,7 +65,7 @@ async def delete_document(
             USING {COLLECTION_TABLE} c
             WHERE e.collection_id = c.uuid AND c.name = %s AND e.cmetadata->>'document_id' = %s
             """,
-            (settings.vector_collection, document_id),
+            (settings.collection_name, document_id),
         )
         if cur.rowcount == 0:
             raise HTTPException(404, "Document not found")

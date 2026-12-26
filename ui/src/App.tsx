@@ -15,6 +15,7 @@ import {
 import Sidebar from "./components/Sidebar";
 import ChatWindow from "./components/ChatWindow";
 import Composer from "./components/Composer";
+import ModeBadge from "./components/ModeBadge";
 
 export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -25,6 +26,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<string>();
   const [ragEnabled, setRagEnabled] = useState(true);
+  const [mode, setMode] = useState<string>();
   const abortRef = useRef<AbortController>();
 
   const notify = useCallback((msg: string) => {
@@ -42,7 +44,12 @@ export default function App() {
   );
 
   useEffect(() => {
-    getHealth().then((h) => setRagEnabled(h.rag_enabled)).catch(() => undefined);
+    getHealth()
+      .then((h) => {
+        setRagEnabled(h.rag_enabled);
+        setMode(h.provider);
+      })
+      .catch(() => undefined);
     refreshConversations();
     refreshDocuments();
   }, [refreshConversations, refreshDocuments]);
@@ -146,6 +153,7 @@ export default function App() {
             ☰
           </button>
           <h1>{conversations.find((c) => c.id === activeId)?.title ?? "New chat"}</h1>
+          <ModeBadge mode={mode} />
         </header>
         <ChatWindow messages={messages} streaming={streaming} />
         <Composer streaming={streaming} onSend={send} onStop={() => abortRef.current?.abort()} />
