@@ -2,7 +2,7 @@
 
 ## Dependencies (`api/requirements.txt`)
 
-One pinned file covers every `APP_MODE`, so a single `pip install -r requirements.txt` works for all of them (the repo-root `requirements.txt` just includes it). Current pins: `langchain-core==1.9.6`, `langchain-openai==1.6.6` (local + azure), `langchain-google-genai==4.6.1` (gemini), `langgraph==1.2.12`, `langgraph-checkpoint-postgres==3.1.2`, `langchain-postgres==0.0.18`, `langchain-text-splitters==1.1.2`, plus FastAPI, uvicorn, pydantic-settings, python-multipart, psycopg and pypdf. `langchain-google-genai` 4.6.1 requires `langchain-core>=1.9.4`, which is what sets the core pin. When bumping any pin, check resolution with a `pip install --dry-run` and re-test all three modes.
+One pinned file covers every `APP_MODE`, so a single `pip install -r requirements.txt` works for all of them (the repo-root `requirements.txt` just includes it). Current pins: `langchain-core==1.9.6`, `langchain-openai==1.6.6` (local + azure), `langchain-google-genai==4.6.1` (gemini), `langgraph==1.2.14`, `langgraph-checkpoint-postgres==3.1.3`, `langchain-postgres==0.0.18`, `langchain-text-splitters==1.1.2`, plus FastAPI, uvicorn, pydantic-settings, python-multipart, psycopg and pypdf. `langchain-google-genai` 4.6.1 requires `langchain-core>=1.9.4`, which is what sets the core pin. When bumping any pin, check resolution with a `pip install --dry-run` and re-test all three modes.
 
 ## Config (`app/config.py`)
 
