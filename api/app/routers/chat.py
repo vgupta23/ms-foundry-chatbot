@@ -55,9 +55,10 @@ async def chat(req: ChatRequest, graph=Depends(get_graph), pool: AsyncConnection
                     if text := text_of(chunk.content):
                         yield sse({"type": "token", "content": text})
             yield sse({"type": "done"})
-        except Exception as e:
+        except Exception:
             logger.exception("chat failed for conversation %s", conv_id)
-            yield sse({"type": "error", "message": str(e)})
+            # Provider errors can contain endpoints/deployment names; the detail stays in the server log.
+            yield sse({"type": "error", "message": "The model request failed. See the API logs for details."})
         finally:
             async with pool.connection() as conn:
                 await conn.execute("UPDATE conversations SET updated_at = now() WHERE id = %s", (conv_id,))

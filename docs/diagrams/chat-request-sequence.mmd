@@ -14,10 +14,10 @@ sequenceDiagram
         participant CP as AsyncPostgresSaver<br/>(checkpointer)
         participant TL as retrieve_documents<br/>(@tool)
         participant VS as PGVector<br/>(vectorstore.py)
-        participant LLM as llm.py<br/>AzureChatOpenAI /<br/>AzureOpenAIEmbeddings
+        participant LLM as llm.py<br/>ChatOpenAI / ChatGoogleGenerativeAI<br/>OpenAI / AzureOpenAI Embeddings
     end
     participant DB as Postgres 16<br/>+ pgvector
-    participant AZ as Azure AI Foundry<br/>(or OpenAI API)
+    participant AZ as Model provider<br/>(azure / gemini / openai)
 
     U->>CMP: types a message, presses Enter
     CMP->>CMP: onKeyDown() → submit()
@@ -43,8 +43,8 @@ sequenceDiagram
     CP-->>AG: prior messages of this conversation
     AG->>AG: agent node: SYSTEM_PROMPT + history + new user msg
     AG->>LLM: model.bind_tools([retrieve_documents]).astream(messages)
-    LLM->>AZ: POST {root}/openai/deployments/{chat}/chat/completions?api-version=2024-10-21<br/>header api-key, stream=true, tools=[retrieve_documents]
-    Note over LLM,AZ: OpenAI provider: ChatOpenAI → POST api.openai.com/v1/chat/completions, Authorization Bearer
+    LLM->>AZ: POST chat endpoint of the active APP_MODE (stream=true)<br/>header api-key, stream=true, tools=[retrieve_documents]
+    Note over LLM,AZ: Mode differs only by client + endpoint (local: api.openai.com; gemini: Google native API; azure: Azure v1 endpoint)
 
     alt model decides the question needs the uploaded documents
         AZ-->>LLM: streamed tool_call retrieve_documents(query)
@@ -55,8 +55,8 @@ sequenceDiagram
         AG->>TL: tools node (ToolNode) → retrieve_documents(query) in worker thread
         TL->>VS: similarity_search(query, k = RETRIEVAL_K = 4)
         VS->>LLM: embeddings.embed_query(query)
-        LLM->>AZ: POST {root}/openai/deployments/{embedding}/embeddings<br/>(OpenAI: POST /v1/embeddings)
-        AZ-->>LLM: query embedding (1536 floats for text-embedding-3-small)
+        LLM->>AZ: POST {root}/openai/deployments/{embedding}/embeddings<br/>(local: Ollama /v1/embeddings)
+        AZ-->>LLM: query embedding vector (size depends on APP_MODE)
         LLM-->>VS: query vector
         VS->>DB: SELECT document, cmetadata FROM langchain_pg_embedding<br/>JOIN langchain_pg_collection (name = 'documents')<br/>ORDER BY cosine distance to query vector LIMIT 4
         DB-->>VS: top 4 chunks + metadata (source, page, document_id)

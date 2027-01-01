@@ -2,114 +2,29 @@
 
 ## Dependencies (`api/requirements.txt`)
 
-Resolve the latest stable versions when you create the file, then pin them with `==`:
-
-```
-fastapi
-uvicorn[standard]
-pydantic-settings
-python-multipart          # file uploads
-langchain-core
-langchain-openai          # ChatOpenAI, AzureChatOpenAI, OpenAIEmbeddings, AzureOpenAIEmbeddings
-langchain-text-splitters  # sentence-level fallback inside chunking.py
-langchain-postgres        # PGVector (psycopg3)
-langgraph
-langgraph-checkpoint-postgres
-psycopg[binary,pool]
-pypdf
-```
-
-After a successful build, write the resolved versions back into `requirements.txt` (for example from `pip freeze` output for the top-level packages).
+One pinned file covers every `APP_MODE`, so a single `pip install -r requirements.txt` works for all of them (the repo-root `requirements.txt` just includes it). Current pins: `langchain-core==1.9.6`, `langchain-openai==1.6.6` (local + azure), `langchain-google-genai==4.6.1` (gemini), `langgraph==1.2.12`, `langgraph-checkpoint-postgres==3.1.2`, `langchain-postgres==0.0.18`, `langchain-text-splitters==1.1.2`, plus FastAPI, uvicorn, pydantic-settings, python-multipart, psycopg and pypdf. `langchain-google-genai` 4.6.1 requires `langchain-core>=1.9.4`, which is what sets the core pin. When bumping any pin, check resolution with a `pip install --dry-run` and re-test all three modes.
 
 ## Config (`app/config.py`)
 
-Use `pydantic-settings`. Every setting is an env var. Compose injects `.env`, and `env_file=".env"` also makes `uvicorn` work when run locally outside Docker.
+`pydantic-settings`; every setting is an env var (`env_file=".env"`, `env_ignore_empty=True`). The one global switch is **`APP_MODE=local|gemini|azure`**, required, with no auto-detection:
 
-```python
-from typing import Literal
-from pydantic_settings import BaseSettings, SettingsConfigDict
+| `APP_MODE` | Chat | Embeddings | Required variables |
+|---|---|---|---|
+| `local` | OpenAI API | local Ollama (OpenAI-compatible `/v1`) | `OPENAI_API_KEY`, `OLLAMA_BASE_URL`, `OLLAMA_EMBEDDING_MODEL` |
+| `gemini` | Gemini | Gemini | `GEMINI_API_KEY`, `GEMINI_CHAT_MODEL`, `GEMINI_EMBEDDING_MODEL` |
+| `azure` | Azure AI Foundry | Azure AI Foundry | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_CHAT_DEPLOYMENT`, `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` |
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)  # `LLM_PROVIDER=` means unset
-
-    llm_provider: Literal["openai", "azure"] | None = None
-
-    openai_api_key: str | None = None
-    openai_chat_model: str = "gpt-4o-mini"
-    openai_embedding_model: str = "text-embedding-3-small"
-
-    azure_openai_endpoint: str | None = None      # https://<resource>.openai.azure.com/ (Foundry resource)
-    azure_openai_api_key: str | None = None
-    azure_openai_api_version: str = "2024-10-21"
-    azure_openai_chat_deployment: str | None = None
-    azure_openai_embedding_deployment: str | None = None   # deployment NAME, never a URL
-    # Optional: only when the embedding deployment lives on a different resource than the chat deployment.
-    azure_openai_embedding_endpoint: str | None = None
-    azure_openai_embedding_api_key: str | None = None
-
-    database_url: str                              # postgresql://user:pass@db:5432/chatbot
-    vector_collection: str = "documents"
-    # Smart chunking (see chunking.py)
-    chunk_size: int = 1000                         # max characters per chunk
-    chunk_min_size: int = 200                      # don't close a chunk on a topic shift before this size
-    chunk_breakpoint_percentile: float = 90        # adjacent-paragraph distance above this percentile = new topic
-    retrieval_k: int = 4
-    max_upload_mb: int = 20
-
-    @property
-    def provider(self) -> Literal["openai", "azure"]:
-        if self.llm_provider:
-            return self.llm_provider
-        if self.azure_openai_endpoint and self.azure_openai_api_key:
-            return "azure"
-        if self.openai_api_key:
-            return "openai"
-        raise RuntimeError(
-            "No model provider configured. Set LLM_PROVIDER and either OPENAI_API_KEY, "
-            "or AZURE_OPENAI_ENDPOINT + AZURE_OPENAI_API_KEY + AZURE_OPENAI_CHAT_DEPLOYMENT."
-        )
-
-    @property
-    def sqlalchemy_url(self) -> str:               # PGVector needs the psycopg3 driver prefix
-        return self.database_url.replace("postgresql://", "postgresql+psycopg://", 1)
-
-settings = Settings()
-```
-
-At startup, validate that the chosen provider has all of its required variables. For Azure that means the endpoint, key and chat deployment. The embedding deployment is **optional**: without it, the app skips creating the vector store, gives the agent no retrieval tool, has upload return 503 with a clear message, and reports `rag_enabled: false` from `/api/healthz`, which the UI uses to hide the upload button. Also accept a Foundry *project* endpoint (`https://<res>.services.ai.azure.com/api/projects/<proj>`) by normalizing it to the resource root in a field validator, applied to both `azure_openai_endpoint` and `azure_openai_embedding_endpoint`. The OpenAI-compatible client needs the root. Add a validator that rejects a value containing `://` in `azure_openai_embedding_deployment`, with a message saying to put the name there and a different resource's URL in `AZURE_OPENAI_EMBEDDING_ENDPOINT`. If any are missing, raise an error that names them. Never print their values.
+`settings.validate_mode()` runs at startup and fails with the missing variable **names** (never values). `settings.collection_name` gives each mode its own pgvector collection (`documents` for azure, `documents_local`, `documents_gemini`) because embedding dimensions differ. Validators: `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` must be a name, not a URL; a Foundry project URL in an endpoint is trimmed to the resource root. Optional: `AZURE_OPENAI_EMBEDDING_ENDPOINT` / `_API_KEY` for embeddings on a different resource, `OPENAI_CHAT_MODEL` (default `gpt-4o-mini`), `GEMINI_BASE_URL`. Read `api/app/config.py` for the current code.
 
 ## Provider switch (`app/llm.py`)
 
-This is the only module that knows about providers. Everything else calls `get_chat_model()` and `get_embeddings()`.
+The only module that knows about providers; everything else calls `get_chat_model()` and `get_embeddings()`, which branch on `settings.mode`:
 
-```python
-from langchain_openai import AzureChatOpenAI, AzureOpenAIEmbeddings, ChatOpenAI, OpenAIEmbeddings
-from .config import settings
+- `local`: chat `ChatOpenAI`; embeddings `OpenAIEmbeddings(base_url=OLLAMA_BASE_URL, api_key="ollama", check_embedding_ctx_length=False)`.
+- `gemini`: chat **`ChatGoogleGenerativeAI`** (native client). Do not use Google's OpenAI-compatible endpoint for chat: Gemini needs its `thought_signature` echoed back after each tool call, `langchain-openai` drops it, and every retrieval question then fails with a 400. Embeddings use `OpenAIEmbeddings` against the compatible endpoint with `check_embedding_ctx_length=False`. Gemini preview models can return 503 under load; keep `max_retries`.
+- `azure`: chat `ChatOpenAI` on `{endpoint}/openai/v1/` with `use_responses_api=True` (newer reasoning deployments reject function tools on `/chat/completions`); embeddings `AzureOpenAIEmbeddings`.
 
-def get_chat_model():
-    if settings.provider == "azure":
-        return AzureChatOpenAI(
-            azure_endpoint=settings.azure_openai_endpoint,
-            api_key=settings.azure_openai_api_key,
-            api_version=settings.azure_openai_api_version,
-            azure_deployment=settings.azure_openai_chat_deployment,
-            streaming=True,
-        )
-    return ChatOpenAI(model=settings.openai_chat_model, api_key=settings.openai_api_key, streaming=True)
-
-def get_embeddings():
-    if settings.provider == "azure":
-        return AzureOpenAIEmbeddings(
-            # Embeddings may be deployed on a different resource; fall back to the chat resource.
-            azure_endpoint=settings.azure_openai_embedding_endpoint or settings.azure_openai_endpoint,
-            api_key=settings.azure_openai_embedding_api_key or settings.azure_openai_api_key,
-            api_version=settings.azure_openai_api_version,
-            azure_deployment=settings.azure_openai_embedding_deployment,
-        )
-    return OpenAIEmbeddings(model=settings.openai_embedding_model, api_key=settings.openai_api_key)
-```
-
-Azure AI Foundry note: this code targets models deployed in a Foundry or Azure OpenAI resource through its OpenAI-compatible endpoint. If the user needs non-OpenAI Foundry models (for example Llama or Mistral served through the Foundry model inference endpoint), add `langchain-azure-ai` and branch inside `llm.py`. Don't spread provider logic elsewhere.
+RAG is always on: every mode requires an embedding model, so the vector store and `retrieve_documents` tool are always built.
 
 ## Vector store (`app/vectorstore.py`)
 

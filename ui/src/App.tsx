@@ -15,6 +15,7 @@ import {
 import Sidebar from "./components/Sidebar";
 import ChatWindow from "./components/ChatWindow";
 import Composer from "./components/Composer";
+import ModeBadge from "./components/ModeBadge";
 
 export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -25,12 +26,30 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<string>();
   const [ragEnabled, setRagEnabled] = useState(true);
+  const [mode, setMode] = useState<string>();
   const abortRef = useRef<AbortController>();
+  const toastTimerRef = useRef<number>();
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(undefined), 4000);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(undefined), 4000);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setSidebarOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sidebarOpen]);
 
   const refreshConversations = useCallback(
     () => listConversations().then(setConversations).catch((e) => notify(e.message)),
@@ -42,7 +61,12 @@ export default function App() {
   );
 
   useEffect(() => {
-    getHealth().then((h) => setRagEnabled(h.rag_enabled)).catch(() => undefined);
+    getHealth()
+      .then((h) => {
+        setRagEnabled(h.rag_enabled);
+        setMode(h.provider);
+      })
+      .catch(() => undefined);
     refreshConversations();
     refreshDocuments();
   }, [refreshConversations, refreshDocuments]);
@@ -51,6 +75,7 @@ export default function App() {
     setMessages((prev) => [...prev.slice(0, -1), fn(prev[prev.length - 1])]);
 
   async function send(text: string) {
+    if (streaming) return;
     const controller = new AbortController();
     abortRef.current = controller;
     setStreaming(true);
@@ -99,11 +124,11 @@ export default function App() {
   }
 
   async function removeConversation(id: string) {
-    if (!window.confirm("Delete this conversation?")) return;
     try {
       await deleteConversation(id);
       if (id === activeId) newChat();
       refreshConversations();
+      notify("Conversation deleted");
     } catch (e) {
       notify((e as Error).message);
     }
@@ -111,22 +136,47 @@ export default function App() {
 
   async function upload(file: File) {
     const doc = await uploadDocument(file);
-    notify(`Uploaded ${doc.source} (${doc.chunks} chunks)`);
+    notify(`Indexed ${doc.source} (${doc.chunks} chunks)`);
     refreshDocuments();
   }
 
   async function removeDocument(doc: DocumentInfo) {
-    if (!window.confirm(`Delete ${doc.source} from the knowledge base?`)) return;
     try {
       await deleteDocument(doc.document_id);
       refreshDocuments();
+      notify(`Removed ${doc.source}`);
     } catch (e) {
       notify((e as Error).message);
     }
   }
 
+  const activeTitle = conversations.find((c) => c.id === activeId)?.title ?? "New chat";
+
   return (
     <div className={`app ${sidebarOpen ? "sidebar-open" : ""}`}>
+      <header className="topbar">
+        <button
+          className="menu-btn"
+          type="button"
+          aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
+          aria-expanded={sidebarOpen}
+          onClick={() => setSidebarOpen((o) => !o)}
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+            <path d="M3 5h14M3 10h14M3 15h14" />
+          </svg>
+        </button>
+        <span className="brand">
+          <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#3f6fb5" />
+            <path d="M8 11a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6l-4 3v-3a3 3 0 0 1-3-3z" fill="#ffffff" />
+          </svg>
+          <span className="brand-wordmark">Foundry</span>
+        </span>
+        <h1 className="topbar-title">{activeTitle}</h1>
+        <ModeBadge mode={mode} />
+      </header>
+      <div className="app-body">
       <Sidebar
         conversations={conversations}
         documents={documents}
@@ -139,18 +189,23 @@ export default function App() {
         onDeleteDocument={removeDocument}
         onUploadError={notify}
       />
-      <div className="scrim" onClick={() => setSidebarOpen(false)} />
+      <div className="scrim" aria-hidden="true" onClick={() => setSidebarOpen(false)} />
       <main className="main">
-        <header className="topbar">
-          <button className="icon-btn menu-btn" aria-label="Toggle sidebar" onClick={() => setSidebarOpen((o) => !o)}>
-            ☰
-          </button>
-          <h1>{conversations.find((c) => c.id === activeId)?.title ?? "New chat"}</h1>
-        </header>
-        <ChatWindow messages={messages} streaming={streaming} />
+        <ChatWindow
+          messages={messages}
+          streaming={streaming}
+          documentCount={documents.length}
+          ragEnabled={ragEnabled}
+          onPickStarter={send}
+        />
         <Composer streaming={streaming} onSend={send} onStop={() => abortRef.current?.abort()} />
       </main>
-      {toast && <div className="toast" role="status">{toast}</div>}
+      </div>
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

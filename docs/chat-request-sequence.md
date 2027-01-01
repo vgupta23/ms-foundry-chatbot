@@ -19,10 +19,10 @@ sequenceDiagram
         participant CP as AsyncPostgresSaver<br/>(checkpointer)
         participant TL as retrieve_documents<br/>(@tool)
         participant VS as PGVector<br/>(vectorstore.py)
-        participant LLM as llm.py<br/>AzureChatOpenAI /<br/>AzureOpenAIEmbeddings
+        participant LLM as llm.py<br/>ChatOpenAI / ChatGoogleGenerativeAI<br/>OpenAI / AzureOpenAI Embeddings
     end
     participant DB as Postgres 16<br/>+ pgvector
-    participant AZ as Azure AI Foundry<br/>(or OpenAI API)
+    participant AZ as Model provider<br/>(azure / gemini / openai)
 
     U->>CMP: types a message, presses Enter
     CMP->>CMP: onKeyDown() → submit()
@@ -48,8 +48,8 @@ sequenceDiagram
     CP-->>AG: prior messages of this conversation
     AG->>AG: agent node: SYSTEM_PROMPT + history + new user msg
     AG->>LLM: model.bind_tools([retrieve_documents]).astream(messages)
-    LLM->>AZ: POST {root}/openai/deployments/{chat}/chat/completions?api-version=2024-10-21<br/>header api-key, stream=true, tools=[retrieve_documents]
-    Note over LLM,AZ: OpenAI provider: ChatOpenAI → POST api.openai.com/v1/chat/completions, Authorization Bearer
+    LLM->>AZ: POST chat endpoint of the active APP_MODE (stream=true)<br/>header api-key, stream=true, tools=[retrieve_documents]
+    Note over LLM,AZ: Mode differs only by client + endpoint (local: api.openai.com; gemini: Google native API; azure: Azure v1 endpoint)
 
     alt model decides the question needs the uploaded documents
         AZ-->>LLM: streamed tool_call retrieve_documents(query)
@@ -60,8 +60,8 @@ sequenceDiagram
         AG->>TL: tools node (ToolNode) → retrieve_documents(query) in worker thread
         TL->>VS: similarity_search(query, k = RETRIEVAL_K = 4)
         VS->>LLM: embeddings.embed_query(query)
-        LLM->>AZ: POST {root}/openai/deployments/{embedding}/embeddings<br/>(OpenAI: POST /v1/embeddings)
-        AZ-->>LLM: query embedding (1536 floats for text-embedding-3-small)
+        LLM->>AZ: POST {root}/openai/deployments/{embedding}/embeddings<br/>(local: Ollama /v1/embeddings)
+        AZ-->>LLM: query embedding vector (size depends on APP_MODE)
         LLM-->>VS: query vector
         VS->>DB: SELECT document, cmetadata FROM langchain_pg_embedding<br/>JOIN langchain_pg_collection (name = 'documents')<br/>ORDER BY cosine distance to query vector LIMIT 4
         DB-->>VS: top 4 chunks + metadata (source, page, document_id)
@@ -109,13 +109,13 @@ sequenceDiagram
 | UI send | 1–7 | `Composer` hands the text to `App.send()`, which adds the user message plus an empty assistant bubble and calls `streamChat()`. `fetch` POSTs `/api/chat` to nginx. |
 | Request setup | 8–15 | nginx proxies to the API with buffering off. `chat()` validates the body, creates the conversation row if new, opens the SSE response and sends the `meta` event so the UI learns the conversation id. |
 | Load memory | 16–20 | `graph.astream()` asks `AsyncPostgresSaver` for the thread's latest checkpoint, so the model sees the whole conversation. |
-| First model call | 21–23 | The agent node sends system prompt + history + new message to Azure (`chat/completions`, `stream=true`) with the `retrieve_documents` tool definition attached. |
-| Retrieval (alt) | 24–43 | If the model calls the tool: the query is embedded (Azure `embeddings`), pgvector returns the 4 nearest chunks by cosine distance, and the formatted chunks go back to the model as a `ToolMessage` for a second completion call. Tool-call chunks carry no text, so nothing reaches the UI in this phase. |
+| First model call | 21–23 | The agent node sends system prompt + history + new message to the active model provider (`stream=true`) with the `retrieve_documents` tool definition attached. |
+| Retrieval (alt) | 24–43 | If the model calls the tool: the query is embedded (the mode's embedding model), pgvector returns the 4 nearest chunks by cosine distance, and the formatted chunks go back to the model as a `ToolMessage` for a second completion call. Tool-call chunks carry no text, so nothing reaches the UI in this phase. |
 | Streaming | loop | Each `delta.content` becomes an `AIMessageChunk`. `event_stream()` forwards only `agent`-node text as `token` events. `client.ts` parses them and `App` appends to the last bubble, which `ReactMarkdown` re-renders. |
 | Finish | last steps | The final state is checkpointed, `done` is sent, the sidebar refreshes, `updated_at` is bumped and the composer re-enables. |
 
 Notes:
 
-- **RAG disabled** (no `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`, today's setup): the agent has no tools, so there is exactly one completion call and steps in the `alt` branch never occur.
-- **OpenAI provider** (`LLM_PROVIDER=openai`): the same functions run; `llm.py` returns `ChatOpenAI` / `OpenAIEmbeddings`, which call `api.openai.com/v1/chat/completions` and `/v1/embeddings` with a Bearer token instead of the `api-key` header.
+- **Mode:** `APP_MODE` picks the clients `llm.py` returns; the call flow above is identical in every mode. `local` uses `ChatOpenAI` (api.openai.com) for chat and `OpenAIEmbeddings` pointed at Ollama; `gemini` uses `ChatGoogleGenerativeAI` for chat (it round-trips Gemini's `thought_signature` after tool calls) and `OpenAIEmbeddings` pointed at Google's OpenAI-compatible endpoint; `azure` uses `ChatOpenAI` on Azure's v1 endpoint (Responses API) and `AzureOpenAIEmbeddings`.
+- **RAG is always on:** every mode requires an embedding model, so the agent always has the `retrieve_documents` tool and the `alt` branch can occur.
 - **Stop button**: `AbortController.abort()` cancels the `fetch`; the API's `finally` block still updates `updated_at`.

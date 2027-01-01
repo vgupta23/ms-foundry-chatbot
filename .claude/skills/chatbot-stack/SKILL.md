@@ -1,6 +1,6 @@
 ---
 name: chatbot-stack
-description: Build, extend, or run the ms-foundry-chatbot application — a React chat UI, a FastAPI + LangGraph API that talks to OpenAI or Azure AI Foundry (keys from .env), and a Postgres/pgvector database for RAG — each as a container, orchestrated with docker compose on Docker Desktop. Use whenever creating or modifying any part of this app (UI, API, agent graph, document ingestion, model provider config, Dockerfiles, docker-compose), or when asked to run, debug, or deploy it.
+description: Build, extend, or run the ms-foundry-chatbot application — a React chat UI, a FastAPI + LangGraph API that talks to OpenAI, Gemini or Azure AI Foundry (keys from .env), and a Postgres/pgvector database for RAG — each as a container, orchestrated with docker compose on Docker Desktop. Use whenever creating or modifying any part of this app (UI, API, agent graph, document ingestion, model provider config, Dockerfiles, docker-compose), or when asked to run, debug, or deploy it.
 ---
 
 # Chatbot stack: React UI + FastAPI/LangGraph API + pgvector
@@ -18,7 +18,7 @@ Three app containers plus a pgAdmin dev tool, one `docker-compose.yml`, deployed
 
 Settled requirements. Don't re-ask about these; change them only if the user asks:
 
-- **Model provider:** OpenAI **or** Azure AI Foundry. Credentials are read from `.env` only. `LLM_PROVIDER=openai|azure` picks the provider explicitly. If it is unset, auto-detect: use Azure when its endpoint and key are set, otherwise OpenAI when its key is set, otherwise **fail at startup** with a clear message listing the missing variables.
+- **Model provider:** one required global switch, `APP_MODE=local|gemini|azure`, in `.env` (credentials only from `.env`). `local` = OpenAI API chat + local Ollama embeddings; `gemini` = Gemini chat + embeddings; `azure` = Azure AI Foundry chat + embeddings. No auto-detection: an unset mode or a mode missing variables **fails at startup** with a message listing the missing variable names. Each mode has its own pgvector collection. All Python dependencies for every mode live in one pinned `api/requirements.txt`.
 - **Agent framework:** LangGraph, using `create_react_agent` with a retrieval tool, plus LangChain for model, embedding and vector-store integrations.
 - **RAG:** users upload PDF/TXT/MD files in the UI. The API chunks and embeds them into pgvector, and the agent retrieves from them when that is relevant.
 - **Smart chunking:** no fixed-size splitting and no overlap. Chunks end on paragraph (or, for very long paragraphs, sentence) boundaries, a markdown heading always starts a new chunk, and a topic shift (adjacent-paragraph embedding distance above `CHUNK_BREAKPOINT_PERCENTILE`) starts one too. Each chunk is prefixed with its heading path and carries `section`, `page` and `page_end` metadata, so citations show PDF page ranges. See the ingestion section of [references/api.md](references/api.md).
@@ -80,7 +80,7 @@ ms-foundry-chatbot/
    docker compose config -q                      # compose file is valid
    docker compose up --build -d
    docker compose ps                             # db/api healthy; ui and pgadmin up
-   curl -s localhost:8000/api/healthz            # {"status":"ok","provider":"openai|azure"}
+   curl -s localhost:8000/api/healthz            # {"status":"ok","provider":"local|gemini|azure"}
    curl -s localhost:3000/api/healthz            # same result through the nginx proxy
    curl -N -X POST localhost:8000/api/chat -H "Content-Type: application/json" \
         -d '{"message":"hello"}'                 # streams data: lines
@@ -98,7 +98,7 @@ ms-foundry-chatbot/
 - **Host ports must not clash.** Before adding a service or changing a port, check what is already bound on the host (`docker ps`, and `netstat.exe -ano` from WSL) and pick a free port. Bind dev-only tools such as pgAdmin to `127.0.0.1`.
 - **Cluster-ready from day one:** containers are stateless (all state lives in Postgres), run as non-root, are configured only through env vars, expose health endpoints, log to stdout, and don't hardcode `localhost` between services. Use compose service names (`db`, `api`), which become k8s Service names later.
 - **The UI reaches the API only via the relative path `/api`.** nginx proxies it, so there is no CORS setup and no API URL baked into the JS bundle at build time. The upstream comes from the `API_UPSTREAM` env var.
-- **Embedding dimension must stay consistent.** Changing the embedding model or deployment means re-ingesting documents (or using a new collection name). Using the same embedding model on both providers (for example `text-embedding-3-small`, 1536 dimensions) lets the provider switch without re-ingesting.
+- **Embedding dimension must stay consistent.** Changing the embedding model or deployment means re-ingesting documents (or using a new collection name). Each `APP_MODE` has its own collection, so switching modes needs re-uploading documents rather than mixing dimensions.
 - Keep `docker compose up --build` from a fresh clone (after `cp .env.example .env` and adding keys) as the only command needed to run the app.
 
 ## Out of scope for now (don't build unless asked)

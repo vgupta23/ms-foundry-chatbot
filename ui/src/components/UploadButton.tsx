@@ -31,10 +31,11 @@ export default function UploadButton({ onUpload, onError }: Props) {
         hidden
         onChange={(e) => handle(e.target.files?.[0])}
       />
-      <button className="upload" disabled={!!busy} onClick={() => input.current?.click()}>
+      <button className="upload" type="button" disabled={!!busy} onClick={() => input.current?.click()}>
         {busy ? (
           <>
-            <span className="spinner" /> Indexing {busy}…
+            <span className="spinner" aria-hidden="true" />
+            <span>Indexing {busy}...</span>
           </>
         ) : (
           "Upload document"

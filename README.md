@@ -1,12 +1,13 @@
 # ms-foundry-chatbot
 
-Chatbot with a React UI, a FastAPI + LangGraph API (OpenAI or Azure AI Foundry), and Postgres/pgvector for RAG.
-All three run as containers via docker compose.
+Chatbot with a React UI, a FastAPI + LangGraph API, and Postgres/pgvector for RAG.
+The models come from one of three setups chosen by a single `APP_MODE` setting: `local` (OpenAI + local Ollama
+embeddings), `gemini` (Google Gemini) or `azure` (Azure AI Foundry). Everything runs as containers via docker compose.
 
 ## Quick start (Docker Desktop)
 
 ```bash
-cp .env.example .env      # set a unique POSTGRES_PASSWORD and add provider credentials
+cp .env.example .env      # set a unique POSTGRES_PASSWORD, APP_MODE, and that mode's credentials
 docker compose up --build -d
 ```
 
@@ -15,11 +16,24 @@ docker compose up --build -d
 - Postgres: localhost:5432 (credentials from `.env`)
 - pgAdmin: http://localhost:5050 (no login; the "chatbot (pgvector)" server is pre-registered, localhost only)
 
-## Choosing the model provider
+## Choosing the mode
 
-Set `LLM_PROVIDER=openai` or `LLM_PROVIDER=azure` in `.env`. If it is empty, the API uses Azure AI Foundry
-when `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_KEY` are set, otherwise OpenAI. The API refuses to start
-(see `docker compose logs api`) if the selected provider is missing required settings.
+Set one global switch, `APP_MODE`, in `.env` (required):
+
+| `APP_MODE` | Chat | Embeddings | Required variables |
+|---|---|---|---|
+| `local` | OpenAI API | local Ollama | `OPENAI_API_KEY` (+ `OLLAMA_*`, defaulted) |
+| `gemini` | Google Gemini | Google Gemini | `GEMINI_API_KEY`, `GEMINI_CHAT_MODEL`, `GEMINI_EMBEDDING_MODEL` |
+| `azure` | Azure AI Foundry | Azure AI Foundry | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_CHAT_DEPLOYMENT`, `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` |
+
+The API refuses to start (see `docker compose logs api`) if the selected mode is missing required settings.
+Each mode has its own pgvector collection, so switching modes does not mix incompatible embeddings
+(documents ingested in one mode are not visible in the other: re-upload them after switching).
+
+Local mode needs [Ollama](https://ollama.com) running on the host with the embedding model pulled
+(`ollama pull embeddinggemma-2`); the API reaches it at `host.docker.internal:11434`.
+
+`.env` holds real secrets and is git-ignored; never commit it. `.env.example` has placeholders only.
 
 After editing `.env`, recreate the API container: `docker compose up -d api`.
 
@@ -41,11 +55,22 @@ Postgres data (vectors, chat history) lives in the named volume `pgdata`, mounte
 Compose builds all four app images with the `ms-foundry-chatbot-` prefix and adds
 `com.ms-foundry-chatbot.project` and service-specific labels to the images and containers.
 
+## Security
+
+This is a localhost-only dev setup with no login. See [docs/security-and-assumptions.md](docs/security-and-assumptions.md) for the assumptions it relies on and what to change before exposing it.
+
+## Dependencies
+
+All Python dependencies for every mode are pinned in `api/requirements.txt` (the root `requirements.txt` includes it):
+`langchain-core` 1.9.6, `langchain-openai` 1.6.6 (local and azure), `langchain-google-genai` 4.6.1 (gemini),
+`langgraph` 1.2.12, `langchain-postgres` 0.0.18. `langchain-google-genai` 4.6.1 needs `langchain-core` 1.9.4 or newer,
+which is why core is pinned at 1.9.6.
+
 ## Local development without Docker
 
 ```bash
 docker compose up -d db
-cd api && python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
-DATABASE_URL=postgresql://chatbot:change-me@localhost:5432/chatbot uvicorn app.main:app --reload
+cd api && python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt   # one file covers all three modes
+APP_MODE=local DATABASE_URL=postgresql://chatbot:change-me@localhost:5432/chatbot uvicorn app.main:app --reload
 cd ui && npm ci && npm run dev    # http://localhost:5173, proxies /api to :8000
 ```

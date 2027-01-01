@@ -4,18 +4,20 @@ from urllib.parse import urlsplit
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-Provider = Literal["openai", "azure"]
+# gemini = Google Gemini for both chat and embeddings.
+# local = OpenAI API key for chat + local Ollama for embeddings. azure = Azure for both chat and embeddings.
+Mode = Literal["local", "azure", "gemini"]
 
 
 class Settings(BaseSettings):
-    # env_ignore_empty: `LLM_PROVIDER=` in .env means "not set", not an empty string.
+    # env_ignore_empty: `APP_MODE=` in .env means "not set", not an empty string.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
-    llm_provider: Provider | None = None
+    # The one global switch. Required: there is deliberately no auto-detection.
+    app_mode: Mode | None = None
 
     openai_api_key: str | None = None
     openai_chat_model: str = "gpt-4o-mini"
-    openai_embedding_model: str = "text-embedding-3-small"
 
     azure_openai_endpoint: str | None = None
     azure_openai_api_key: str | None = None
@@ -25,6 +27,16 @@ class Settings(BaseSettings):
     # Optional: only when the embedding deployment lives on a different resource than the chat deployment.
     azure_openai_embedding_endpoint: str | None = None
     azure_openai_embedding_api_key: str | None = None
+
+    # Used only when APP_MODE=gemini. Reached through Google's OpenAI-compatible endpoint.
+    gemini_api_key: str | None = None
+    gemini_chat_model: str | None = None
+    gemini_embedding_model: str | None = None
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+    # Used only when APP_MODE=local.
+    ollama_base_url: str = "http://host.docker.internal:11434/v1"
+    ollama_embedding_model: str = "embeddinggemma-2:latest"
 
     database_url: str
     vector_collection: str = "documents"
@@ -56,45 +68,48 @@ class Settings(BaseSettings):
         return v
 
     @property
-    def rag_enabled(self) -> bool:
-        if self.provider == "azure":
-            return bool(self.azure_openai_embedding_deployment)
-        return True
+    def mode(self) -> Mode:
+        if not self.app_mode:
+            raise RuntimeError("APP_MODE is not set. Set APP_MODE=local or APP_MODE=azure in .env.")
+        return self.app_mode
 
     @property
-    def provider(self) -> Provider:
-        if self.llm_provider:
-            return self.llm_provider
-        if self.azure_openai_endpoint and self.azure_openai_api_key:
-            return "azure"
-        if self.openai_api_key:
-            return "openai"
-        raise RuntimeError(
-            "No model provider configured. Set LLM_PROVIDER and either OPENAI_API_KEY, "
-            "or AZURE_OPENAI_ENDPOINT + AZURE_OPENAI_API_KEY + AZURE_OPENAI_CHAT_DEPLOYMENT in .env."
-        )
+    def collection_name(self) -> str:
+        # Local (768-dim), Gemini and Azure (1536/3072-dim) embeddings are incompatible, so each mode gets its own collection.
+        if self.mode == "azure":
+            return self.vector_collection
+        return f"{self.vector_collection}_{self.mode}"
 
     @property
     def sqlalchemy_url(self) -> str:
         # PGVector uses SQLAlchemy and needs the psycopg3 driver prefix.
         return self.database_url.replace("postgresql://", "postgresql+psycopg://", 1)
 
-    def validate_provider(self) -> Provider:
-        """Resolve the provider and make sure all of its variables are set (names only, never values)."""
-        provider = self.provider
+    def validate_mode(self) -> Mode:
+        """Resolve the mode and make sure all of its variables are set (names only, never values)."""
+        mode = self.mode
         required = {
-            "openai": {"OPENAI_API_KEY": self.openai_api_key},
+            "local": {
+                "OPENAI_API_KEY": self.openai_api_key,
+                "OLLAMA_BASE_URL": self.ollama_base_url,
+                "OLLAMA_EMBEDDING_MODEL": self.ollama_embedding_model,
+            },
+            "gemini": {
+                "GEMINI_API_KEY": self.gemini_api_key,
+                "GEMINI_CHAT_MODEL": self.gemini_chat_model,
+                "GEMINI_EMBEDDING_MODEL": self.gemini_embedding_model,
+            },
             "azure": {
                 "AZURE_OPENAI_ENDPOINT": self.azure_openai_endpoint,
                 "AZURE_OPENAI_API_KEY": self.azure_openai_api_key,
                 "AZURE_OPENAI_CHAT_DEPLOYMENT": self.azure_openai_chat_deployment,
-                # AZURE_OPENAI_EMBEDDING_DEPLOYMENT is optional: without it, document upload/RAG is disabled.
+                "AZURE_OPENAI_EMBEDDING_DEPLOYMENT": self.azure_openai_embedding_deployment,
             },
-        }[provider]
+        }[mode]
         missing = [name for name, value in required.items() if not value]
         if missing:
-            raise RuntimeError(f"LLM provider '{provider}' is missing required settings: {', '.join(missing)}")
-        return provider
+            raise RuntimeError(f"APP_MODE={mode} is missing required settings: {', '.join(missing)}")
+        return mode
 
 
 settings = Settings()

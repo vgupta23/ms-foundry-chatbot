@@ -1,0 +1,621 @@
+Work item ID,Work Type,Parent,Summary,Description,Priority,Story Points,Status,Labels,Labels,Labels
+1,Epic,,Chatbot UI,UI requirements for the chatbot.,High,,To Do,ui,,
+2,Epic,,Chatbot API and platform,API and platform requirements for the chatbot.,High,,To Do,api,,
+3,Story,1,UI-001: Send a message and see the reply stream,"The UI shall send the typed message and display the reply incrementally as it arrives.
+
+Acceptance criteria:
+- Submitting a message adds a 'You' message and an 'Assistant' message.
+- A typing indicator shows until the first text arrives.
+- Text appears progressively, before the reply is complete.
+
+How to test: Manual or browser test with a long prompt.
+Source: ui/src/App.tsx, ui/src/api/client.ts
+Status at 2026-12-31: Implemented, not verified",High,5,In Review,ui,baseline,UI-001
+4,Story,1,UI-002: Composer keyboard and button behaviour,"The composer shall support keyboard and button submission.
+
+Acceptance criteria:
+- Enter sends; Shift+Enter inserts a new line.
+- Send is disabled when the input is empty or whitespace only.
+- Enter during IME composition does not send.
+- While a reply streams the user can type, but Enter does not send.
+
+How to test: Browser test.
+Source: ui/src/components/Composer.tsx
+Status at 2026-12-31: Implemented, not verified",Medium,2,In Review,ui,baseline,UI-002
+5,Story,1,UI-003: Stop a streaming reply,"The UI shall let the user stop a reply that is streaming.
+
+Acceptance criteria:
+- Send is replaced by Stop while streaming.
+- Clicking Stop ends the stream, keeps the text received and shows no error.
+- Send is available again afterwards.
+
+How to test: Browser test with a long prompt.
+Source: ui/src/App.tsx
+Status at 2026-12-31: Implemented, not verified",Medium,2,In Review,ui,baseline,UI-003
+6,Story,1,UI-004: Render Markdown replies safely,"Assistant replies shall be rendered as Markdown without executing HTML or loading images.
+
+Acceptance criteria:
+- Headings, lists, tables and links (GitHub-flavoured Markdown) render.
+- Raw HTML is not rendered.
+- Markdown images are not rendered and cause no network request.
+- Links open in a new tab with rel=""noopener noreferrer"".
+- User messages are shown as plain text.
+
+How to test: Component test with crafted message content.
+Source: ui/src/components/MessageBubble.tsx
+Status at 2026-12-31: Implemented, not verified",High,3,In Review,ui,baseline,UI-004
+7,Story,1,UI-005: Code blocks with highlighting and copy,"Fenced code blocks shall be highlighted and copyable.
+
+Acceptance criteria:
+- The block shows its language, or 'Code' if none is given.
+- Copy places the code text on the clipboard.
+- The button reads 'Copied' for about 1.5 seconds.
+
+How to test: Browser test.
+Source: ui/src/components/MessageBubble.tsx
+Status at 2026-12-31: Implemented, not verified",Low,2,In Review,ui,baseline,UI-005
+8,Story,1,UI-006: Auto-scroll that respects the reader,"The chat shall follow new text only while the user is at the bottom.
+
+Acceptance criteria:
+- At the bottom, the view follows streaming text.
+- After scrolling up 40px or more, the view does not jump.
+
+How to test: Browser test.
+Source: ui/src/components/ChatWindow.tsx
+Status at 2026-12-31: Implemented, not verified",Low,1,In Review,ui,baseline,UI-006
+9,Story,1,UI-007: Start screen with suggested prompts,"An empty chat shall show a start screen with three suggested prompts.
+
+Acceptance criteria:
+- Clicking a prompt sends it.
+- With indexed documents, document prompts and the document count are shown.
+- Without documents, general prompts are shown.
+
+How to test: Browser test with and without documents.
+Source: ui/src/components/ChatWindow.tsx
+Status at 2026-12-31: Implemented, not verified",Low,2,In Review,ui,baseline,UI-007
+10,Story,1,UI-008: Conversation history sidebar,"The sidebar shall list saved conversations and open them.
+
+Acceptance criteria:
+- Each entry shows its title and last-updated time.
+- Selecting an entry loads its messages.
+- New chat clears the chat view.
+- The list refreshes when a conversation starts and when a reply completes.
+- An empty list reads 'No conversations yet.'
+
+How to test: Browser test; reload the page and reopen a conversation.
+Source: ui/src/components/Sidebar.tsx, ui/src/App.tsx
+Status at 2026-12-31: Implemented, not verified",High,3,In Review,ui,baseline,UI-008
+11,Story,1,UI-009: Delete a conversation with confirmation,"The UI shall require in-row confirmation before deleting a conversation.
+
+Acceptance criteria:
+- Remove shows Delete and Cancel in the row.
+- Cancel changes nothing.
+- Delete removes the entry and shows 'Conversation deleted'.
+- Deleting the open conversation while idle returns to a new chat.
+
+How to test: Browser test.
+Source: ui/src/components/Sidebar.tsx, ui/src/App.tsx
+Status at 2026-12-31: Implemented, not verified",Medium,2,In Review,ui,baseline,UI-009
+12,Story,1,UI-010: Upload a document,"The UI shall let the user upload PDF, TXT and MD files.
+
+Acceptance criteria:
+- The file picker offers .pdf, .txt and .md.
+- While indexing, the button is disabled and shows the file name.
+- Success shows the file name and chunk count and refreshes the list.
+- Failure shows 'Upload failed:' followed by the reason.
+
+How to test: Browser test with a valid, an oversized and an empty file.
+Source: ui/src/components/UploadButton.tsx
+Status at 2026-12-31: Implemented, not verified",High,3,In Review,ui,baseline,UI-010
+13,Story,1,UI-011: List and delete documents,"The sidebar shall list indexed documents and delete them with confirmation.
+
+Acceptance criteria:
+- Each document shows its name and chunk count.
+- Remove asks for Delete or Cancel in the row.
+- Delete removes it and shows 'Removed <name>'.
+
+How to test: Browser test.
+Source: ui/src/components/Sidebar.tsx
+Status at 2026-12-31: Implemented, not verified",Medium,2,In Review,ui,baseline,UI-011
+14,Story,1,UI-012: Show the active model provider,"The top bar shall show which provider the API is using. Planned change: UI-022.
+
+Acceptance criteria:
+- Shows Local, Gemini or Azure according to /api/healthz.
+- The tooltip names the chat and embedding services.
+- Shows 'unavailable' if the health call fails.
+
+How to test: Browser test per mode and with the API stopped.
+Source: ui/src/components/ModeBadge.tsx
+Status at 2026-12-31: Implemented, not verified",Low,1,In Review,ui,baseline,UI-012
+15,Story,1,UI-013: Report errors to the user,"Failures shall be visible without losing the conversation on screen.
+
+Acceptance criteria:
+- A model failure shows 'Error: ...' in the assistant message and keeps any partial text.
+- Failed list, load or delete calls show a temporary notice of about 4 seconds.
+
+How to test: Force errors with an invalid API key and a stopped API.
+Source: ui/src/App.tsx
+Status at 2026-12-31: Implemented, not verified",Medium,2,In Review,ui,baseline,UI-013
+16,Story,1,UI-014: Responsive layout with mobile drawer,"Below 768px the sidebar shall be a drawer.
+
+Acceptance criteria:
+- The menu button opens and closes it.
+- Escape, the backdrop, New chat and selecting a conversation close it.
+- The closed drawer cannot be reached by keyboard.
+- No horizontal scrolling at 390px or 1440px.
+
+How to test: Browser test at 390x844 and 1440x900.
+Source: ui/src/App.tsx, ui/src/styles.css
+Status at 2026-12-31: Implemented, not verified",Medium,3,In Review,ui,baseline,UI-014
+17,Story,1,UI-015: System theme and reduced motion,"The UI shall follow the system light/dark and motion settings.
+
+Acceptance criteria:
+- Light and dark themes follow the system setting.
+- Animations are reduced when reduced motion is requested.
+- Focused controls have a visible focus indicator.
+
+How to test: Browser test with emulated media settings.
+Source: ui/src/styles.css
+Status at 2026-12-31: Implemented, not verified",Low,2,In Review,ui,baseline,UI-015
+18,Story,1,UI-016: Serve the UI with protective headers,"The UI server shall serve the app and proxy /api on the same origin.
+
+Acceptance criteria:
+- Responses for the page carry Content-Security-Policy, X-Content-Type-Options: nosniff and Referrer-Policy: no-referrer.
+- /api requests reach the API and streaming is not buffered.
+- Unknown paths return the app page.
+
+How to test: curl -I localhost:3000 and a streaming request through port 3000.
+Source: ui/nginx/default.conf.template
+Status at 2026-12-31: Implemented, not verified",Medium,2,In Review,ui,baseline,UI-016
+19,Story,2,API-001: Select the model provider with APP_MODE,"The API shall use one provider setup, chosen by APP_MODE=local, gemini or azure, with no auto-detection. Planned change: API-039 (Azure only).
+
+Acceptance criteria:
+- local: OpenAI chat and Ollama embeddings.
+- gemini: Gemini chat and embeddings.
+- azure: Azure AI Foundry chat and embeddings.
+- Each mode starts and answers a message with valid credentials.
+
+How to test: Start once per mode and send a message.
+Source: api/app/config.py, api/app/llm.py
+Status at 2026-12-31: Implemented, not verified",High,3,In Review,api,baseline,API-001
+20,Story,2,API-002: Fail at startup on bad configuration,"The API shall not start with an unset mode or missing settings. Planned change: API-036 and API-039 (Azure settings only).
+
+Acceptance criteria:
+- Unset APP_MODE aborts startup.
+- Missing variables for the mode are listed by name; no values are logged.
+- A URL given as AZURE_OPENAI_EMBEDDING_DEPLOYMENT is rejected.
+
+How to test: Start with each bad configuration and read the logs.
+Source: api/app/config.py
+Status at 2026-12-31: Implemented, not verified",High,2,In Review,api,baseline,API-002
+21,Story,2,API-003: Azure endpoint handling,"Azure configuration shall accept a separate embedding resource and project endpoints. Planned change: API-039 (Azure becomes the only setup).
+
+Acceptance criteria:
+- AZURE_OPENAI_EMBEDDING_ENDPOINT and _API_KEY, if set, are used for embeddings only.
+- A Foundry project endpoint containing /api/projects/ is reduced to the resource root.
+
+How to test: Unit test of settings and client construction.
+Source: api/app/config.py, api/app/llm.py
+Status at 2026-12-31: Implemented, not verified",Medium,2,In Review,api,baseline,API-003
+22,Story,2,API-004: Liveness and readiness endpoints,"The API shall expose health endpoints.
+
+Acceptance criteria:
+- GET /api/healthz returns 200 with status, provider and rag_enabled.
+- GET /api/readyz returns 200 when the database answers.
+- GET /api/readyz returns 503 when it does not.
+
+How to test: curl with the database running and stopped.
+Source: api/app/routers/health.py
+Status at 2026-12-31: Implemented, not verified",High,1,In Review,api,baseline,API-004
+23,Story,2,API-005: Streamed chat endpoint,"POST /api/chat shall stream the reply as server-sent events.
+
+Acceptance criteria:
+- The first event is 'meta' with conversation_id.
+- Text arrives as 'token' events, followed by 'done'.
+- The response is text/event-stream with Cache-Control: no-cache.
+
+How to test: curl -N POST /api/chat.
+Source: api/app/routers/chat.py
+Status at 2026-12-31: Implemented, not verified",High,5,In Review,api,baseline,API-005
+24,Story,2,API-006: Validate chat requests,"The chat endpoint shall reject invalid input.
+
+Acceptance criteria:
+- An empty message or one over 20,000 characters returns 422.
+- A conversation_id that is not a UUID returns 422.
+
+How to test: API tests at the boundaries.
+Source: api/app/routers/chat.py
+Status at 2026-12-31: Implemented, not verified",High,1,In Review,api,baseline,API-006
+25,Story,2,API-007: Hide provider error detail,"Model failures shall not expose provider details to the client.
+
+Acceptance criteria:
+- The stream ends with an 'error' event carrying a generic message.
+- The full exception is written to the API log.
+
+How to test: Force a provider failure with an invalid key.
+Source: api/app/routers/chat.py
+Status at 2026-12-31: Implemented, not verified",High,1,In Review,api,baseline,API-007
+26,Story,2,API-008: Keep conversation memory,"The API shall remember context per conversation, stored in Postgres.
+
+Acceptance criteria:
+- A follow-up in the same conversation can use earlier messages.
+- History survives an API restart.
+- A new conversation gets a title from the first 60 characters of its first message.
+- updated_at changes after each exchange.
+
+How to test: Two-turn chat, restart the API, ask a third turn.
+Source: api/app/routers/chat.py, api/app/main.py
+Status at 2026-12-31: Implemented, not verified",High,3,In Review,api,baseline,API-008
+27,Story,2,API-009: List conversations and read messages,"The API shall return conversations and their messages.
+
+Acceptance criteria:
+- GET /api/conversations is ordered by updated_at, newest first.
+- GET /api/conversations/{id}/messages returns only user and assistant messages with text.
+- An unknown id returns 404.
+
+How to test: API tests.
+Source: api/app/routers/conversations.py
+Status at 2026-12-31: Implemented, not verified",Medium,2,In Review,api,baseline,API-009
+28,Story,2,API-010: Delete a conversation,"DELETE /api/conversations/{id} shall remove a conversation and its stored history.
+
+Acceptance criteria:
+- Returns 204.
+- The conversation and its checkpoint rows are gone.
+- An unknown id also returns 204 (current behaviour).
+
+How to test: API test plus database query.
+Source: api/app/routers/conversations.py
+Status at 2026-12-31: Implemented, not verified",Medium,1,In Review,api,baseline,API-010
+29,Story,2,API-011: Upload and index a document,"POST /api/documents shall index PDF, TXT and MD files.
+
+Acceptance criteria:
+- Success returns 201 with document_id, source and chunks.
+- Another extension returns 415.
+- A file over MAX_UPLOAD_MB (default 20) returns 413.
+- A file with no extractable text returns 422.
+- Directory parts are stripped from the file name.
+
+How to test: API tests with sample files.
+Source: api/app/routers/documents.py, api/app/ingest.py
+Status at 2026-12-31: Implemented, not verified",High,3,In Review,api,baseline,API-011
+30,Story,2,API-012: Split documents on natural boundaries,"Documents shall be chunked by paragraph, heading and topic, without overlap.
+
+Acceptance criteria:
+- Chunk bodies do not exceed the size limit (an added heading prefix is extra).
+- Long paragraphs split at sentence boundaries.
+- A markdown heading starts a new chunk and is carried as context.
+- A topic change starts a new chunk.
+- Code fences are not split at blank lines.
+- PDF chunks record page and page_end.
+- If topic embedding fails, structural chunking still works.
+
+How to test: Automated: api/tests/test_chunking.py (8 tests passed on 2026-12-31).
+Source: api/app/chunking.py
+Status at 2026-12-31: Implemented, verified by automated test",High,8,Done,api,baseline,API-012
+31,Story,2,API-013: Answer from documents with citations,"The agent shall search uploaded documents when relevant and cite them.
+
+Acceptance criteria:
+- A question about an uploaded file is answered from it, naming the file (and page for PDFs).
+- The search returns up to RETRIEVAL_K passages (default 4).
+- When the documents do not cover a question, the reply says so.
+
+How to test: Manual test with a known file. Model output varies, so record the transcript.
+Source: api/app/graph.py
+Status at 2026-12-31: Implemented, not verified",High,3,In Review,api,baseline,API-013
+32,Story,2,API-014: Separate vectors by provider,"Each mode shall use its own vector collection. Planned change: API-037 and API-039.
+
+Acceptance criteria:
+- azure uses the configured collection name; local and gemini add a suffix.
+- A document uploaded in one mode is not listed or searched in another.
+
+How to test: Upload, switch mode, list documents.
+Source: api/app/config.py
+Status at 2026-12-31: Implemented, not verified",Medium,2,In Review,api,baseline,API-014
+33,Story,2,API-015: List and delete documents,"The API shall list and delete indexed documents.
+
+Acceptance criteria:
+- GET /api/documents returns document_id, source and chunk count.
+- DELETE returns 204 and removes all chunks of that document.
+- An unknown document returns 404.
+
+How to test: API tests.
+Source: api/app/routers/documents.py
+Status at 2026-12-31: Implemented, not verified",Medium,2,In Review,api,baseline,API-015
+34,Story,2,API-016: Run locally with persistent data,"The stack shall run with docker compose and keep its data.
+
+Acceptance criteria:
+- docker compose up --build starts db, api, ui and pgadmin.
+- The API waits for a healthy database.
+- Published ports bind to 127.0.0.1 only.
+- API and UI containers run as non-root.
+- Data survives docker compose down followed by up.
+
+How to test: Fresh-clone run and inspection of docker compose ps.
+Source: docker-compose.yml
+Status at 2026-12-31: Implemented, not verified",High,3,In Review,api,baseline,API-016
+35,Story,2,API-032: Core: use uploaded PDFs as a reference in later questions,"A user shall be able to load any PDF that contains text and have later questions answered from it. This covers UI-010, API-011 and API-013. Planned change: API-039 (no mode switching).
+
+Acceptance criteria:
+- PDFs on unrelated subjects can be uploaded; no particular document type or template is required.
+- A later question, in a new conversation and after a restart, is answered from the document and names the file and page.
+- The document stays available until it is deleted.
+- This holds within one APP_MODE; after changing mode the document must be uploaded again.
+
+How to test: Upload two unrelated PDFs, restart the stack, ask about each in new conversations and keep the transcript.
+Source: api/app/ingest.py, api/app/graph.py
+Status at 2026-12-31: Implemented, not verified",High,1,In Review,api,baseline,API-032
+36,Story,2,API-036: Embed documents with text-embedding-3-large hosted in Azure only,"All document and query embeddings shall use a text-embedding-3-large deployment in Azure (Azure AI Foundry).
+
+Acceptance criteria:
+- Upload, topic-based chunking and retrieval all use the Azure text-embedding-3-large deployment (3072 dimensions).
+- No setting selects a different embedding model or provider.
+- The Azure embedding endpoint, key and deployment name are required; startup fails without them.
+- The deployed model is confirmed to be text-embedding-3-large and recorded.
+- Ollama and Gemini embedding settings are removed from code, .env.example and documentation.
+
+How to test: Start the stack, upload a PDF, ask about it, check the stored vector dimension and the Azure deployment's model.
+Source: api/app/llm.py, api/app/config.py
+Status at 2026-12-31: Planned",High,5,To Do,api,sprint-2,API-036
+37,Story,2,API-037: Use one document collection,"Documents shall be stored in a single collection.
+
+Acceptance criteria:
+- All uploads and searches use one collection.
+- Documents indexed with earlier embedding models are never mixed into it.
+- Users are told to upload earlier documents again.
+
+How to test: Upload, restart, ask about the document and inspect the collection.
+Source: api/app/config.py, api/app/vectorstore.py
+Status at 2026-12-31: Planned",High,3,To Do,api,sprint-2,API-037
+38,Story,2,API-039: Use Azure only for chat,"Chat shall use an Azure deployment only. This replaces the APP_MODE choice between local, gemini and azure.
+
+Acceptance criteria:
+- Chat uses the configured Azure deployment.
+- APP_MODE and the OpenAI, Gemini and Ollama settings, code and packages are removed.
+- Startup fails with the names of any missing Azure settings.
+- /api/healthz still reports the provider as azure.
+- README, .env.example and project instructions describe Azure only.
+
+How to test: Start with Azure settings only and send a message; search the repository for removed settings.
+Source: api/app/llm.py, api/app/config.py, api/requirements.txt
+Status at 2026-12-31: Planned",High,3,To Do,api,sprint-2,API-039
+39,Story,1,UI-022: Show Azure as the only provider,"The provider display shall describe the Azure-only setup.
+
+Acceptance criteria:
+- The tooltip names Azure for chat and Azure text-embedding-3-large for embeddings.
+- Local and Gemini labels are removed.
+
+How to test: Browser test.
+Source: ui/src/components/ModeBadge.tsx
+Status at 2026-12-31: Planned",Medium,1,To Do,ui,sprint-2,UI-022
+40,Story,2,API-033: Read scanned PDFs,"Pages without a text layer shall be read with OCR.
+
+Acceptance criteria:
+- A fully scanned PDF is indexed and can be cited by page.
+- In a mixed PDF, scanned pages are not silently dropped.
+- If a page cannot be read, the user is told which.
+
+How to test: Upload scanned and mixed samples.
+Source: api/app/ingest.py (today a fully scanned PDF returns 422; pages without text are skipped silently)
+Status at 2026-12-31: Planned",High,8,To Do,api,sprint-2,API-033
+41,Story,2,API-034: Index large PDFs reliably,"Indexing a large PDF shall not time out or leave the user unsure of the result.
+
+Acceptance criteria:
+- A PDF near the size limit either completes and appears in the list, or fails with a clear message and stores nothing.
+- Indexing longer than 300 seconds does not produce a gateway error.
+
+How to test: Upload a large PDF through port 3000.
+Source: api/app/routers/documents.py, ui/nginx/default.conf.template (300 s proxy timeout)
+Status at 2026-12-31: Planned",Medium,5,To Do,api,sprint-3,API-034
+42,Story,2,API-035: Check answers across varied PDFs,"Retrieval shall be checked on different kinds of PDF.
+
+Acceptance criteria:
+- The sample set includes reports, tables, multi-column pages and several documents at once.
+- Each sample has questions with expected answers and pages.
+- Results are recorded and failures logged as defects.
+
+How to test: Run the question set and record results.
+Source: api/app/chunking.py, api/app/graph.py
+Status at 2026-12-31: Planned",High,3,To Do,api,sprint-2,API-035
+43,Story,2,API-017: Return a clear error for a damaged PDF,"A PDF that cannot be parsed shall be rejected with a client error.
+
+Acceptance criteria:
+- A corrupt or encrypted unreadable PDF returns 422 with a readable message.
+- No chunks are stored.
+
+How to test: API test with a damaged file.
+Source: api/app/ingest.py (parser errors are not caught; by code reading this gives a 500)
+Status at 2026-12-31: Planned",High,2,To Do,api,sprint-1,API-017
+44,Story,2,API-018: Correct configuration error messages,"Error messages shall name the settings that are actually needed.
+
+Acceptance criteria:
+- The disabled-upload message names the Azure embedding settings.
+
+How to test: Unit test.
+Source: api/app/deps.py
+Status at 2026-12-31: Planned",Low,1,To Do,api,sprint-1,API-018
+45,Story,2,API-019: Automated API tests,"API requirements API-002 to API-011 and API-015 shall have automated tests with a stub model.
+
+Acceptance criteria:
+- Tests run with one command and need no provider key.
+- Each test names the requirement ID it covers.
+
+How to test: Run the suite.
+Source: api/tests/
+Status at 2026-12-31: Planned",High,8,To Do,api,sprint-1,API-019
+46,Story,1,UI-017: Fix deleting the open conversation during a reply,"Deleting the open conversation shall work while its reply is streaming.
+
+Acceptance criteria:
+- The stream is stopped and the view resets to a new chat.
+- The deleted conversation does not reappear.
+
+How to test: Browser test.
+Source: ui/src/App.tsx (newChat returns early while streaming)
+Status at 2026-12-31: Planned",Medium,2,To Do,ui,sprint-1,UI-017
+47,Story,1,UI-018: Ignore stale conversation loads,"The chat shall always show the most recently selected conversation.
+
+Acceptance criteria:
+- With a delayed first response, selecting A then B shows B.
+
+How to test: Browser test with mocked delays.
+Source: ui/src/App.tsx
+Status at 2026-12-31: Planned",Medium,2,To Do,ui,sprint-1,UI-018
+48,Story,1,UI-019: Explain over-length messages,"The composer shall stop messages over 20,000 characters with a readable explanation.
+
+Acceptance criteria:
+- The limit is shown when exceeded.
+- No request is sent and the text is kept.
+
+How to test: Browser test.
+Source: ui/src/components/Composer.tsx
+Status at 2026-12-31: Planned",Medium,2,To Do,ui,sprint-1,UI-019
+49,Story,1,UI-020: Automated UI tests,"UI requirements UI-001 to UI-015 shall have automated tests against a mocked API.
+
+Acceptance criteria:
+- Tests run with one command.
+- Each test names the requirement ID it covers.
+
+How to test: Run the suite.
+Source: ui/ (no tests today)
+Status at 2026-12-31: Planned",High,8,To Do,ui,sprint-3,UI-020
+50,Story,2,API-020: End-to-end verification of the baseline,"Baseline requirements, as changed by Sprint 2, shall be verified on the running stack with Azure.
+
+Acceptance criteria:
+- A dated record lists pass or fail per requirement.
+- Failures are logged as defects.
+- Passing items are moved to Done.
+
+How to test: Review the record.
+Source: All baseline items
+Status at 2026-12-31: Planned",High,5,To Do,api,sprint-3,API-020
+51,Story,2,API-021: Check the Host header,"The API and UI servers shall reject unexpected Host headers (finding F6).
+
+Acceptance criteria:
+- A request with a foreign Host is rejected.
+- localhost and internal service names still work.
+
+How to test: curl with a forged Host header.
+Source: api/app/main.py, ui/nginx/default.conf.template
+Status at 2026-12-31: Planned",Medium,2,To Do,api,sprint-3,API-021
+52,Story,2,API-022: Limit request rates and cost,"Chat and upload shall be rate limited (finding F4).
+
+Acceptance criteria:
+- Requests above a configured limit return 429.
+- Limits are set by environment variable.
+
+How to test: Load test above the limit.
+Source: api/app/routers/
+Status at 2026-12-31: Planned",Medium,5,To Do,api,sprint-4,API-022
+53,Story,2,API-023: Bound PDF processing,"PDF parsing shall have resource limits (finding F9).
+
+Acceptance criteria:
+- A PDF above the page limit is rejected.
+- Parsing past a time limit is aborted and the API stays responsive.
+
+How to test: Test with large and decompression-bomb samples.
+Source: api/app/ingest.py
+Status at 2026-12-31: Planned",Medium,5,To Do,api,sprint-4,API-023
+54,Story,2,API-024: Test resistance to prompt injection,"The agent shall be checked against hostile document text (finding F3).
+
+Acceptance criteria:
+- A test set of injected documents and expected safe behaviour exists.
+- The agent has no tool that changes data, or such a tool asks for confirmation.
+
+How to test: Run the test set and record results.
+Source: api/app/graph.py
+Status at 2026-12-31: Planned",Medium,3,To Do,api,sprint-4,API-024
+55,Story,2,API-025: Pin images and audit dependencies,"Builds shall be reproducible and dependencies audited (finding F11).
+
+Acceptance criteria:
+- Base images are pinned by digest.
+- A documented command runs pip-audit and npm audit.
+
+How to test: Inspect Dockerfiles and run the command.
+Source: Dockerfiles
+Status at 2026-12-31: Planned",Low,3,To Do,api,sprint-4,API-025
+56,Story,2,API-026: Harden containers,"Containers shall run with reduced privileges (finding F10).
+
+Acceptance criteria:
+- cap_drop and no-new-privileges are set for api and ui.
+- The stack still passes its health checks.
+
+How to test: docker inspect and health checks.
+Source: docker-compose.yml
+Status at 2026-12-31: Planned",Low,2,To Do,api,sprint-4,API-026
+57,Story,2,API-040: Set up Microsoft Entra ID for sign-in,"The application shall be registered in Microsoft Entra ID as the identity provider for the UI and API.
+
+Acceptance criteria:
+- App registrations, redirect URIs and API scope exist for local development and Azure.
+- Who may sign in is decided and enforced (named users or a group).
+- Tenant and client IDs are configuration; any secret is held in an Azure secret store.
+- Setup steps are documented.
+
+How to test: Sign in with an allowed and a disallowed account.
+Source: Azure configuration (none exists today)
+Status at 2026-12-31: Planned",High,3,To Do,api,sprint-5,API-040
+58,Story,2,API-027: Authenticate API requests,"All endpoints except health checks shall require a signed-in user, proven by a Microsoft Entra ID access token (finding F1). Depends on API-040.
+
+Acceptance criteria:
+- Requests with no token, an expired token or a token for another application return 401.
+- Health endpoints stay open.
+
+How to test: API tests.
+Source: api/app/deps.py
+Status at 2026-12-31: Planned",High,8,To Do,api,sprint-5,API-027
+59,Story,2,API-028: Restrict data to its owner,"Conversations, documents and retrieval shall be filtered by user (finding F1).
+
+Acceptance criteria:
+- User B cannot list, read, continue or delete user A's data and receives 404.
+- Retrieval never returns another user's passages.
+
+How to test: Two-user API tests.
+Source: api/app/routers/, api/app/graph.py
+Status at 2026-12-31: Planned",High,8,To Do,api,sprint-5,API-028
+60,Story,1,UI-021: Sign in and sign out,"The UI shall require sign-in with Microsoft Entra ID and offer sign-out. Depends on API-040.
+
+Acceptance criteria:
+- Signed-out users see only the sign-in screen.
+- Sign-out clears data from the view.
+- An expired session (401) returns to sign-in.
+
+How to test: Browser tests.
+Source: ui/src/
+Status at 2026-12-31: Planned",High,5,To Do,ui,sprint-5,UI-021
+61,Story,2,API-029: Close development-only access,"A production configuration shall not expose the database, API port or pgAdmin.
+
+Acceptance criteria:
+- Only the UI entry point is published.
+- pgAdmin is absent.
+
+How to test: Inspect the configuration and scan ports.
+Source: docker-compose.yml
+Status at 2026-12-31: Planned",High,3,To Do,api,sprint-6,API-029
+62,Story,2,API-030: Serve over TLS,"Traffic shall be encrypted when the app is exposed.
+
+Acceptance criteria:
+- HTTPS is served and HTTP redirects to it.
+- Strict-Transport-Security is set.
+
+How to test: curl -I over HTTP and HTTPS.
+Source: ui/nginx/
+Status at 2026-12-31: Planned",High,3,To Do,api,sprint-6,API-030
+63,Story,2,API-038: Deploy the application to Azure,"The UI, API and database shall run in Azure. Hosting services are to be chosen.
+
+Acceptance criteria:
+- The UI and API run from the same container images as local development.
+- The database is Postgres with pgvector, and data survives restarts and redeployments.
+- Secrets are held in an Azure secret store, not in images or files.
+- Health endpoints are used by the platform.
+- Deployment steps are repeatable and documented.
+
+How to test: Deploy to a clean environment and run the baseline checks.
+Source: Deployment configuration (none exists today)
+Status at 2026-12-31: Planned",High,8,To Do,api,sprint-6,API-038
+64,Story,2,API-031: Per-user quotas,"Each user shall have a usage quota.
+
+Acceptance criteria:
+- Exceeding the quota returns 429.
+- Usage per user can be queried.
+
+How to test: API tests.
+Source: api/app/
+Status at 2026-12-31: Planned",Medium,5,To Do,api,sprint-6,API-031

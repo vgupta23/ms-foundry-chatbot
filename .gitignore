@@ -1,4 +1,7 @@
+# Real secrets: never commit. Only .env.example (placeholders) is tracked.
 .env
+.env.*
+!.env.example
 node_modules/
 dist/
 __pycache__/
@@ -6,3 +9,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 .claude/settings.local.json
+.venv-agent/
+
+# Local experiments, never committed
+examples/
