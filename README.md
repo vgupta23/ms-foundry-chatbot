@@ -63,7 +63,7 @@ This is a localhost-only dev setup with no login. See [docs/security-and-assumpt
 
 All Python dependencies for every mode are pinned in `api/requirements.txt` (the root `requirements.txt` includes it):
 `langchain-core` 1.9.6, `langchain-openai` 1.6.6 (local and azure), `langchain-google-genai` 4.6.1 (gemini),
-`langgraph` 1.2.12, `langchain-postgres` 0.0.18. `langchain-google-genai` 4.6.1 needs `langchain-core` 1.9.4 or newer,
+`langgraph` 1.2.14, `langchain-postgres` 0.0.18. `langchain-google-genai` 4.6.1 needs `langchain-core` 1.9.4 or newer,
 which is why core is pinned at 1.9.6.
 
 ## Local development without Docker
